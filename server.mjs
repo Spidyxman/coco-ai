@@ -1,12 +1,15 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
+import { dirname, extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const env = await readEnvFile(".env");
-const port = Number(env.PORT || 3000);
-const apiKey = env.API_KEY;
-const apiBase = env.API_BASE || "https://generativelanguage.googleapis.com/v1beta";
-const model = env.MODEL || "gemini-3.5-flash-lite";
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const env = await readEnvFile(join(__dirname, ".env"));
+
+const port = Number(process.env.PORT || env.PORT || 3000);
+const apiKey = process.env.API_KEY || env.API_KEY;
+const apiBase = process.env.API_BASE || env.API_BASE || "https://generativelanguage.googleapis.com/v1beta";
+const model = process.env.MODEL || env.MODEL || "gemini-2.5-flash";
 
 const mimeTypes = {
   ".html": "text/html; charset=utf-8",
@@ -20,7 +23,7 @@ createServer(async (req, res) => {
 
   if (req.method === "POST" && url.pathname === "/api/chat") {
     try {
-      if (!apiKey) throw new Error("API_KEY is missing. Add it to .env first.");
+      if (!apiKey) throw new Error("API_KEY is missing in Render Environment Variables.");
       const { messages } = JSON.parse(await readBody(req));
       if (!Array.isArray(messages) || messages.length === 0) {
         throw new Error("messages must be a non-empty array");
@@ -52,8 +55,8 @@ createServer(async (req, res) => {
   }
 
   const filename = url.pathname === "/" ? "coco13.html" : url.pathname.slice(1);
-  const safePath = normalize(join(process.cwd(), filename));
-  if (!safePath.startsWith(process.cwd())) return sendText(res, 403, "Forbidden");
+  const safePath = normalize(join(__dirname, filename));
+  if (!safePath.startsWith(__dirname)) return sendText(res, 403, "Forbidden");
 
   try {
     const content = await readFile(safePath);
